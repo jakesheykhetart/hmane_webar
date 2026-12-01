@@ -21,6 +21,9 @@ window.HMANE_CONFIG = {
     cameraError: 'We need your camera to show the gallery overlays. Please allow camera access and try again.',
     retry: 'Try again',
     backToPortal: 'Portal',
+    leaveTitle: 'Leave this experience and return to the gallery?',
+    leaveYes: 'Yes',
+    leaveNo: 'No',
     openedInNewTab: 'Opened in a new tab. Come back here when you’re done.'
   },
 

@@ -20,7 +20,8 @@
     ar: $('#ar'), stage: $('#arStage'), help: $('#helpBtn'), hint: $('#hint'),
     chips: $('#foundChips'), edgeGlow: $('#edgeGlow'),
     status: $('#arStatus'), retry: $('#retryBtn'), toast: $('#toast'),
-    exp: $('#experience'), frame: $('#expFrame'), expClose: $('#expClose')
+    exp: $('#experience'), frame: $('#expFrame'), expClose: $('#expClose'),
+    leave: $('#leaveCheck'), leaveYes: $('#leaveYes'), leaveNo: $('#leaveNo')
   };
 
   // ---------- copy ----------
@@ -36,6 +37,9 @@
   els.hint.querySelector('.hint__thumbs').innerHTML =
     CFG.objects.map(o => `<img src="${o.thumb}" alt="${o.title}">`).join('');
   els.expClose.textContent = TXT.backToPortal;
+  els.leave.querySelector('.leave-check__title').textContent = TXT.leaveTitle;
+  els.leaveYes.textContent = TXT.leaveYes;
+  els.leaveNo.textContent = TXT.leaveNo;
 
   // ---------- media for this screen shape ----------
   const landscape = matchMedia('(orientation: landscape)').matches;
@@ -253,6 +257,7 @@
     if (!inExperience) return;
     A.experienceClosed(how || 'back_button');
     inExperience = null;
+    hideLeaveCheck();
     els.frame.src = 'about:blank';
     els.exp.hidden = true;
     els.exp.classList.remove('is-on');
@@ -261,7 +266,30 @@
     setStatus(TXT.startingCamera, { loading: true });
     window.HMANE_AR.start();
   }
-  els.expClose.addEventListener('click', () => closeExperience('back_button'));
+  // Leave check (2026-11-30): the Portal button asks YES / NO before exiting.
+  // NO is the default; tapping outside the card or pressing Esc also counts as NO.
+  function showLeaveCheck() {
+    if (!inExperience || !els.leave.hidden) return;
+    A.track('leave_asked', { object: inExperience.id });
+    els.leave.hidden = false;
+    els.leaveNo.focus();
+  }
+  function hideLeaveCheck() { els.leave.hidden = true; }
+  function cancelLeave() {
+    if (els.leave.hidden) return;
+    A.track('leave_cancelled', { object: inExperience && inExperience.id });
+    hideLeaveCheck();
+    els.expClose.focus();
+  }
+  els.expClose.addEventListener('click', showLeaveCheck);
+  els.leaveYes.addEventListener('click', () => closeExperience('back_button'));
+  els.leaveNo.addEventListener('click', cancelLeave);
+  els.leave.addEventListener('click', (e) => { if (e.target === els.leave) cancelLeave(); });
+  addEventListener('keydown', (e) => {
+    if (els.leave.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); cancelLeave(); }
+    else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === els.leaveNo ? els.leaveYes : els.leaveNo).focus(); }
+  });
   A.watchFrame(els.frame);   // counts finished chapters inside the experience
   // An experience can send the visitor back itself when it finishes:
   //   window.parent.postMessage({ type: 'hmane:experience-complete' }, '*');

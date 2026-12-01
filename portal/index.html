@@ -8,15 +8,15 @@
   <title>HMANE Digital Museum</title>
   <link rel="preload" href="assets/targets/targets.mind" as="fetch" crossorigin>
   <link rel="preload" href="fonts/ApercuPro-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="portal.css">
-  <script src="config.js"></script>
+  <link rel="stylesheet" href="portal.css?v=20261130">
+  <script src="config.js?v=20261130"></script>
   <!-- Visitor analytics (PostHog). Settings: config.js → analytics -->
   <script defer src="analytics.js"></script>
   <!-- AR libraries load in the background during the splash and intro -->
   <script defer src="https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe-v1.5.0.min.js"></script>
   <script defer src="vendor/mindar-image-aframe-1.2.5-hmane.js"></script>
   <script defer src="portal-ar.js"></script>
-  <script defer src="portal.js"></script>
+  <script defer src="portal.js?v=20261130"></script>
 </head>
 <body class="state-splash">
 
@@ -70,6 +70,16 @@
   <section id="experience" class="screen" aria-label="Experience" hidden>
     <iframe id="expFrame" title="Experience" allow="camera; microphone; autoplay; fullscreen; accelerometer; gyroscope; xr-spatial-tracking" allowfullscreen></iframe>
     <button id="expClose" class="hm-btn hm-btn--back" type="button"></button>
+    <!-- Leave check (2026-11-30): the Portal button asks before exiting -->
+    <div id="leaveCheck" class="leave-check" role="dialog" aria-modal="true" aria-labelledby="leaveTitle" hidden>
+      <div class="leave-check__card">
+        <p id="leaveTitle" class="leave-check__title"></p>
+        <div class="leave-check__btns">
+          <button id="leaveYes" class="hm-btn" type="button"></button>
+          <button id="leaveNo" class="hm-btn hm-btn--primary" type="button"></button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <noscript><p class="noscript">This experience needs JavaScript.</p></noscript>
