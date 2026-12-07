@@ -16,7 +16,7 @@ window.Chapter5 = (() => {
   const mix=(a,b,t)=>a+(b-a)*t, ease=t=>t*t*(3-2*t), out=t=>1-(1-t)*(1-t), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   let active=false,busy=false,beat=0,epoch=0,data,loading,frameID,arSession=0,arSystem=null,arLive=false,found=false,foundAt=0,lostAt=0,arTickID;
   let S={}, cards=[], lastCheckpoint=1;
-  const labels=['hieroglyphs','Demotic','Greek'];
+  const labels=['hieroglyphic','Demotic','Greek']; // fix list 2026-12-07: "hieroglyphic", not "hieroglyphs"
   const colors={stela:'#000066',scripts:'#101010',ptolemy:'#ebb563'};
   const checkpoints=[1,5,7,9,10,13,14,16,17];
   const topics=["stela","scripts","ptolemy"];
@@ -76,10 +76,15 @@ window.Chapter5 = (() => {
   // Round 2: highlights are padded boxes (at least 26 px tall), with a glow and bright colors,
   // drawn over a dimmed stone. The words they mark are only a few pixels tall on a phone.
   const glowColors={stela:'#8fb0ff',scripts:'#ffffff',ptolemy:'#ebb563'};
-  function highlightBox(points,live=arLive){const ps=points.map(p=>screenPoint(p,live)),xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),h=y1-y0;const padY=Math.max(9,h*.6,(26-h)/2),padX=Math.max(7,h*.35);return{x:x0-padX,y:y0-padY,w:x1-x0+2*padX,h:h+2*padY};}
+  // Fix list 2026-12-07: the box hugs the word(s) only. The fill covers just the word; the
+  // outline is drawn just outside it, so it may sit over the neighbouring lines but never
+  // highlights them. (Was: padded 60% of the word's height above and below, min 26 px tall.)
+  function tightBox(points,live=arLive){const ps=points.map(p=>screenPoint(p,live)),xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);return{x:x0-1,y:y0-1,w:x1-x0+2,h:y1-y0+2};}
+  const OUTLINE=4; // px from the word's edge to the centre of the outline
+  function highlightBox(points,live=arLive){const t=tightBox(points,live);return{x:t.x-OUTLINE,y:t.y-OUTLINE,w:t.w+2*OUTLINE,h:t.h+2*OUTLINE};}
   function roundRect(b,r){ctx.beginPath();ctx.moveTo(b.x+r,b.y);ctx.arcTo(b.x+b.w,b.y,b.x+b.w,b.y+b.h,r);ctx.arcTo(b.x+b.w,b.y+b.h,b.x,b.y+b.h,r);ctx.arcTo(b.x,b.y+b.h,b.x,b.y,r);ctx.arcTo(b.x,b.y,b.x+b.w,b.y,r);ctx.closePath();}
   function hexA(hex,a){const n=parseInt(hex.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`;}
-  function highlight(points,key,alpha=.3){const b=highlightBox(points),c=glowColors[key]||'#ffffff',k=S.borderPulse||1;ctx.save();roundRect(b,Math.min(8,b.h/2));ctx.shadowColor=c;ctx.shadowBlur=18*k;ctx.fillStyle=hexA(c,alpha);ctx.fill();ctx.shadowBlur=10*k;ctx.lineWidth=6*k;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.stroke();ctx.shadowBlur=0;ctx.lineWidth=3*k;ctx.strokeStyle=c==='#ffffff'?'#000066':c;ctx.stroke();ctx.restore();}
+  function highlight(points,key,alpha=.3){const t=tightBox(points),b=highlightBox(points),c=glowColors[key]||'#ffffff',k=S.borderPulse||1;ctx.save();ctx.fillStyle=hexA(c,alpha);ctx.fillRect(t.x,t.y,t.w,t.h);roundRect(b,Math.min(6,b.h/2));ctx.shadowColor=c;ctx.shadowBlur=10*k;ctx.lineWidth=6*k;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.stroke();ctx.shadowBlur=0;ctx.lineWidth=3*k;ctx.strokeStyle=c==='#ffffff'?'#000066':c;ctx.stroke();ctx.restore();}
   function drawStone(){if(!arLive){const r=photoRect();ctx.fillStyle='#000066';ctx.fillRect(0,0,root.clientWidth,root.clientHeight);ctx.drawImage(images.get(base+'rosetta-phone.jpg'),r.x,r.y,r.w,r.h);}ctx.save();ctx.globalAlpha=S.highlightAlpha??1;if(S.groups?.length){ctx.save();ctx.globalAlpha*=.5;path(data.outline);ctx.fillStyle='#000010';ctx.fill();ctx.restore();}for(const key of S.groups||[])for(const p of data.regions[key])highlight(p,key,S.pulse===key?.35+.4*Math.sin((S.pulseT||0)*Math.PI)**2:.3);ctx.restore();
     if(S.scriptIndex!=null&&S.scriptIndex>=0){path(data.scriptAreas[S.scriptIndex]);ctx.fillStyle=`rgba(235,181,99,${1.5*(S.scriptGlow||.15)})`;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#ebb563';ctx.stroke();}
     if(S.guide){path(data.outline,false);ctx.setLineDash([7,5]);ctx.lineWidth=2;ctx.strokeStyle='#ebb563';ctx.stroke();ctx.setLineDash([]);}

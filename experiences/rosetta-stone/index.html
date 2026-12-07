@@ -164,19 +164,22 @@ AFRAME.registerComponent('face-viewer', {
   /* Zoom viewer — look only, no gameplay.
      Round 3: opened by a labelled "+ ZOOM" button or by pinching over the stone. Inside,
      +/− buttons sit lower right and EXIT ZOOM lower left (the chapter Back button is
-     hidden while the viewer is open). Zoom-out stops where the picture still fills the
-     screen, so no black border ever shows. */
+     hidden while the viewer is open).
+     Fix list 2026-12-07: zoom out goes all the way to the whole picture, with the
+     photo's own sage backdrop filling around it (never black). The exit is a "− ZOOM"
+     button in the same spot and style as "+ ZOOM" (lower right); + / − sit lower left. */
   #zoom-btn{position:absolute;z-index:6;opacity:0;pointer-events:none;cursor:pointer;}
-  #viewer{position:fixed;inset:0;z-index:10;background:#000;opacity:0;pointer-events:none;
+  #viewer{position:fixed;inset:0;z-index:10;background:#b6b5a1;opacity:0;pointer-events:none;
           overflow:hidden;touch-action:none;}
   #viewer img{position:absolute;display:block;transform-origin:0 0;}
   #viewer img.eased{transition:transform .22s ease;}
   .vbtn{font:300 clamp(16px,4.3vw,25px)/1.15 Karla,sans-serif;color:var(--gold);background:var(--navy);
         border:3px solid var(--gold);padding:.48em .8em;min-height:44px;cursor:pointer;
         text-transform:uppercase;touch-action:manipulation;}
-  #zoom-btn.vbtn{font-size:clamp(14px,3.6vw,20px);padding:.3em .6em;min-height:0;white-space:nowrap;}
-  #viewer-exit{position:absolute;z-index:11;left:16px;bottom:max(16px,env(safe-area-inset-bottom));}
-  #viewer-zoom{position:absolute;z-index:11;right:16px;bottom:max(16px,env(safe-area-inset-bottom));
+  #zoom-btn.vbtn,#viewer-exit.vbtn{font-size:clamp(14px,3.6vw,20px);padding:.3em .6em;min-height:0;white-space:nowrap;}
+  #still-win{touch-action:none;}
+  #viewer-exit{position:absolute;z-index:11;right:16px;bottom:max(16px,env(safe-area-inset-bottom));}
+  #viewer-zoom{position:absolute;z-index:11;left:16px;bottom:max(16px,env(safe-area-inset-bottom));
                display:flex;gap:10px;}
   #viewer-zoom .vbtn{font-size:30px;width:56px;padding:0;line-height:1;}
   #viewer-tip{position:absolute;z-index:11;left:8%;width:84%;top:max(70px,9%);text-align:center;
@@ -312,7 +315,7 @@ AFRAME.registerComponent('face-viewer', {
 <!-- Fallback only. Primary playback is Web Audio — see playWedj(). -->
 <audio id="c2-wedj" src="./assets/audio/HMANE_WEDJ_SOUND.m4a?v=20261117" preload="auto" playsinline></audio>
 
-<div id="viewer"><img id="viewer-img" alt=""><div id="viewer-tip"></div><button id="viewer-exit" class="vbtn">Exit zoom</button><div id="viewer-zoom"><button id="viewer-in" class="vbtn" aria-label="Zoom in">+</button><button id="viewer-out" class="vbtn" aria-label="Zoom out">−</button></div></div>
+<div id="viewer"><img id="viewer-img" alt=""><div id="viewer-tip"></div><button id="viewer-exit" class="vbtn" aria-label="Close zoom">− Zoom</button><div id="viewer-zoom"><button id="viewer-in" class="vbtn" aria-label="Zoom in">+</button><button id="viewer-out" class="vbtn" aria-label="Zoom out">−</button></div></div>
 <div id="tour-tip">Pinch to look closer</div>
 
 <div id="gate">
@@ -407,10 +410,14 @@ const CFG = {
      Round 3: beat 1 (AR overlay fade-in + hold on the replica) and the beat 2
      double-exposure are back to their original timing (1.5 / 2.0 / 1.0 s), so
      there is time to check alignment and take a screenshot. */
+  /* Seconds of scanning in chapter 1 before falling back to the flat image. */
+  arFallback: 20,
   t: { fadeIn:1.5, hold:2.0, dblExp:1.0, shrink:0.2, fade:0.2,
        bodyDelay:0.2, btnDelay:1.0, iconDelay:0.2,
        veilNext:1.0,
-       tourOpen:0.5, tourHold:1.0, tourZoom:0.8, tourZoomHold:2.0, tourRest:0.3, tourClose:0.5,
+       /* Fix list 2026-12-07: the three-scripts tour runs 1.25x faster
+          (was 0.5 / 1.0 / 0.8 / 2.0 / 0.3 / 0.5). */
+       tourOpen:0.4, tourHold:0.8, tourZoom:0.64, tourZoomHold:1.6, tourRest:0.24, tourClose:0.4,
        answerHold:0.8, wrongHold:2.0, winHold:0.6, b6Fade:0.25, b6Btn:0.6 },
 
   type: { title:30, body:16, veilBody:18, cap:20, capPhone:22, btn:30, b6:30, label:18 },
@@ -875,8 +882,10 @@ function showZoomButton(){
 
 /* Look-only viewer. No answers register while it is open. */
 const V = { open:false, s:1, x:0, y:0, pointers:new Map(), pinch:null };
-/* Smallest zoom: the picture still covers the whole screen. */
-const viewerMin = () => { const c = cfgFor(); return Math.max(vw()/c.w, vh()/c.h); };
+/* Smallest zoom: the whole picture fits on screen (fix list 2026-12-07; was "covers the screen",
+   which stopped at the stone's width). The sage backdrop fills the rest. */
+const viewerMin = () => { const c = cfgFor(); return Math.min(vw()/c.w, vh()/c.h); };
+const viewerMax = () => { const c = cfgFor(); return Math.max(vw()/c.w, vh()/c.h)*12; };
 function openViewer(at){
   const c = cfgFor(), v = $('viewer'), im = $('viewer-img');
   im.src = $('still-img').src;
@@ -909,8 +918,16 @@ function closeViewer(){
   v.style.opacity = 0; v.style.pointerEvents = 'none';
   V.open = false; V.pointers.clear(); V.pinch = null;
 }
+document.addEventListener('keydown', e => { if(V.open && e.key === 'Escape'){ e.preventDefault(); closeViewer(); } });
+/* Fix list 2026-12-07: iPhone Safari ignores user-scalable=no. A two-finger pinch over
+   the stone could zoom the whole web page while the viewer opened, pushing its buttons
+   off screen (the "stuck, ultra-zoomed" report). Block page-level pinch and double-tap
+   zoom everywhere; the app's own pinch handling uses pointer events and is unaffected. */
+['gesturestart','gesturechange','gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive:false}));
+document.addEventListener('touchmove', e => { if(e.touches.length > 1) e.preventDefault(); }, {passive:false});
+document.addEventListener('dblclick', e => e.preventDefault(), {passive:false});
 function viewerZoom(f, cx=vw()/2, cy=vh()/2){
-  const ns = Math.min(viewerMin()*12, Math.max(viewerMin(), V.s*f));
+  const ns = Math.min(viewerMax(), Math.max(viewerMin(), V.s*f));
   V.x = cx - (cx - V.x) * (ns / V.s);
   V.y = cy - (cy - V.y) * (ns / V.s);
   V.s = ns;
@@ -919,9 +936,12 @@ function viewerZoom(f, cx=vw()/2, cy=vh()/2){
 }
 function applyViewer(){
   const c = cfgFor();
-  V.s = Math.max(viewerMin(), V.s);
-  V.x = Math.min(0, Math.max(vw() - c.w*V.s, V.x));
-  V.y = Math.min(0, Math.max(vh() - c.h*V.s, V.y));
+  V.s = Math.min(viewerMax(), Math.max(viewerMin(), V.s));
+  /* Pan is clamped so no gap shows on a side the picture can fill; a side smaller
+     than the screen is centred. */
+  const iw = c.w*V.s, ih = c.h*V.s;
+  V.x = iw <= vw() ? (vw()-iw)/2 : Math.min(0, Math.max(vw() - iw, V.x));
+  V.y = ih <= vh() ? (vh()-ih)/2 : Math.min(0, Math.max(vh() - ih, V.y));
   $('viewer-img').style.transform = `translate(${V.x}px,${V.y}px) scale(${V.s})`;
 }
 (function viewerGestures(){
@@ -943,7 +963,7 @@ function applyViewer(){
       const mid = {x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2};
       if(V.pinch){
         const f = d / V.pinch.d;
-        const ns = Math.min(viewerMin()*12, Math.max(viewerMin(), V.s * f));
+        const ns = Math.min(viewerMax(), Math.max(viewerMin(), V.s * f));
         /* keep the pinch midpoint anchored */
         V.x = mid.x - (mid.x - V.x) * (ns / V.s);
         V.y = mid.y - (mid.y - V.y) * (ns / V.s);
@@ -957,7 +977,7 @@ function applyViewer(){
   v.addEventListener('pointerup', end);
   v.addEventListener('pointercancel', end);
   v.addEventListener('wheel', e => { if(!V.open) return; e.preventDefault();
-    const f = Math.exp(-e.deltaY*0.002), ns = Math.min(viewerMin()*12, Math.max(viewerMin(), V.s*f));
+    const f = Math.exp(-e.deltaY*0.002), ns = Math.min(viewerMax(), Math.max(viewerMin(), V.s*f));
     V.x = e.clientX - (e.clientX - V.x)*(ns/V.s); V.y = e.clientY - (e.clientY - V.y)*(ns/V.s); V.s = ns; applyViewer(); }, {passive:false});
 })();
 
@@ -1187,6 +1207,31 @@ function endChapter(){
   startChapter2();
 }
 
+/* =================== chapter 1 AR fallback (fix list 2026-12-07) ===================
+   Chapter 1 used to scan forever if the stone was never found. Now, if the camera
+   hasn't recognised the stone 20 s after it starts (CFG.arFallback), or the camera
+   can't start at all, the chapter carries on with the flat image: beat 2's double
+   exposure cross-fades from the camera to the still, and everything after is shared. */
+function ch1Fallback(why){
+  if(beat1Started || CAL || window.Chapter3?.active) return;
+  console.info('chapter 1: no AR, using the still', why);
+  beat1Started = true; A.beat = 1;
+  document.querySelectorAll('.mindar-ui-overlay').forEach(n=>n.style.display='none');
+  const g = $('gate'); g.style.display = 'none';
+  beat2();
+}
+function ch1Watchdog(){
+  const scene = document.querySelector('a-scene');
+  let started = false;
+  const arm = () => { if(started) return; started = true;
+    HMANEClock.timeout(() => ch1Fallback('timeout'), CFG.arFallback*1000); };
+  scene.addEventListener('arReady', arm, {once:true});
+  scene.addEventListener('arError', () => ch1Fallback('camera-error'), {once:true});
+  /* If arReady never arrives (permission prompt left open, a slow device), start the
+     clock anyway after 10 s so the visitor is never left on an endless scan. */
+  HMANEClock.timeout(arm, 10000);
+}
+
 /* =================== start gate =================== */
 (function(){
   const gate=$('gate'), sub=$('gate-sub'), scene=document.querySelector('a-scene');
@@ -1205,8 +1250,9 @@ function endChapter(){
     catch(e){ console.warn('audio unlock failed', e); }
     if(new URLSearchParams(location.search).get('chapter')==='3'){gate.style.display='none'; Chapter3.start(); return;}
     if(new URLSearchParams(location.search).get('chapter')==='2'){beat1Started=true; gate.style.display='none'; try{Promise.resolve(scene.systems['mindar-image-system'].start()).then(()=>startChapter2()).catch(()=>startChapter2(true));}catch{startChapter2(true);} return;}
-    try{ Promise.resolve(scene.systems['mindar-image-system'].start()).catch(()=>{gate.style.display='none';beat1Started=true;beat2();}); }
-    catch(e){ console.error('mindar start failed', e); sub.textContent='Camera unavailable'; return; }
+    try{ Promise.resolve(scene.systems['mindar-image-system'].start()).catch(()=>ch1Fallback('start-failed')); }
+    catch(e){ console.error('mindar start failed', e); ch1Fallback('start-failed'); return; }
+    ch1Watchdog();
     gate.style.transition='opacity .3s ease'; gate.style.opacity=0;
     HMANEClock.timeout(()=> gate.style.display='none', 300);
     HMANENav.callout(4500);
@@ -1356,8 +1402,8 @@ const CH2 = {
      and running the still fallback. 3s was far too brisk — reading the prompt,
      raising the phone, aiming it and letting MindAR lock on is comfortably more
      than that, so anyone genuinely trying was being dropped into the fallback
-     mid-lift. 10s is long enough to succeed and short enough not to feel stuck. */
-  acquireTimeout: 10.0,
+     mid-lift. Fix list 2026-12-07: 20 s, the same as chapter 1 (CFG.arFallback). */
+  acquireTimeout: 20.0,
   fallbackHold: 0.6,
 
   /* Round 2 pacing: fadeIn, hold, cutHold, zoom, zoomHold and slide trimmed.
@@ -2304,6 +2350,6 @@ window.addEventListener('load',()=>{const q=new URLSearchParams(location.search)
 </script>
 <script src="./scripts/chapter3.js?v=20261117-audio"></script>
 <script src="./scripts/chapter4.js?v=20261117-audio"></script>
-<script src="./scripts/chapter5.js?v=20261117-audio"></script>
+<script src="./scripts/chapter5.js?v=20261207-fixes"></script>
 </body>
 </html>
