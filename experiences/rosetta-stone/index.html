@@ -1337,13 +1337,14 @@ if(CAL){
 const CH2 = {
   paths: {
     line      : './assets/images/hieroglyphic-line.jpg',
-    zoomed    : './assets/images/stela-zoomed.jpg',
+    zoomed    : './assets/images/stela-zoomed.jpg?v=20261209',
     audioIcon : './assets/images/audio-icon.png',
     /* Same 960 x 520 plate as `zoomed`, with the stele already composited into
        the determinative. Verified byte-for-byte identical to stela-zoomed.jpg
-       everywhere except x 157-307, y 101-381 — the glyph interior — so it
+       everywhere except the glyph interior (x 159-303, y 129-384 since the 2026-12-09
+       glyph cleanup) — so it
        registers exactly with no transform. */
-    stela     : './assets/images/stela-zoomed-overlay.jpg',
+    stela     : './assets/images/stela-zoomed-overlay.jpg?v=20261209',
     wedj      : './assets/audio/HMANE_WEDJ_SOUND.m4a?v=20261117'
   },
 
@@ -1351,7 +1352,9 @@ const CH2 = {
      place anything — the reveal is a pre-composited plate now — but kept
      because it is the region stela-zoomed-overlay.jpg differs in, and the hint
      is positioned against its bottom edge. */
-  detInterior : { x0:157, y0:101, x1:307, y1:381 },
+  /* Glyph cleanup 2026-12-09: the cleaned stela sign's opening (true arch), and its base
+     now reaches y 424, so the hint moved down to the middle of the strip below it. */
+  detInterior : { x0:159, y0:129, x1:303, y1:384 },
   /* Where "HINT?" sits, in zoomed image space — centred under the glyph, on the
      light plate below it. Navy on light grey; navy on the navy field would be
      invisible, which is why it lives inside the image rather than under it.
@@ -1361,7 +1364,7 @@ const CH2 = {
      left barely 1px under the underline stroke. Centring splits the slack
      evenly and holds up from SE through iPad Pro. w is the tap target's width,
      kept inside the glyph's own column so it never reaches the phonograms. */
-  hintAnchor  : { cx:231, y:427, w:250 },
+  hintAnchor  : { cx:231, y:448, w:250 },
 
   /* Band to highlight, in the TRACKING TARGET's space (source-01.jpg,
      2342 x 3288) — NOT the phone still. Anything anchored to live or frozen
@@ -1392,7 +1395,7 @@ const CH2 = {
   /* Regions inside the zoomed image, in ITS space (960 x 520). */
   zoomed: { w:960, h:520,
             phonogram    : {x0:358, y0:45, x1:881, y1:473},
-            determinative: {x0:105, y0:45, x1:375, y1:473},
+            determinative: {x0:105, y0:45, x1:362, y1:473},   /* 2026-12-09: x1 375 -> 362, midway between the cleaned stela sign (ends x 333) and the hand (starts x 391) */
             full         : {x0:85,  y0:45, x1:890, y1:473} },
 
   /* Fraction of screen HEIGHT the stele must fill before we freeze. */
@@ -2348,8 +2351,8 @@ window.HMANELegacy={state:()=>({beat:A.beat}),viewerOpen:()=>V.open,lastStage:()
   retire(){beat1Started=true;try{document.querySelector('a-scene').systems['mindar-image-system'].pause();}catch{}document.querySelectorAll('.mindar-ui-overlay').forEach(e=>e.style.display='none');['ar-wrap','c2-acquire'].forEach(id=>$(id).style.display='none');A.beat=31;}};
 window.addEventListener('load',()=>{const q=new URLSearchParams(location.search);if(q.has('ch3'))Chapter3.start(Math.max(1,Math.min(16,+q.get('ch3')||1)));});
 </script>
-<script src="./scripts/chapter3.js?v=20261117-audio"></script>
-<script src="./scripts/chapter4.js?v=20261117-audio"></script>
-<script src="./scripts/chapter5.js?v=20261207-fixes"></script>
+<script src="./scripts/chapter3.js?v=20261209-glyphs"></script>
+<script src="./scripts/chapter4.js?v=20261209-glyphs"></script>
+<script src="./scripts/chapter5.js?v=20261209-glyphs"></script>
 </body>
 </html>

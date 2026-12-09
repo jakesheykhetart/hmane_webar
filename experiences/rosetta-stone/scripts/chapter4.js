@@ -43,7 +43,7 @@ window.Chapter4 = (() => {
   const inkBottom={"II/11": 0.82, "II/17": 0.716, "S/13": 0.838, "S/21": 0.838, "P/11": 0.622, "P/19": 0.762, "T/11": 0.632, "T/19": 0.824, "L/9": 0.626, "L/16": 0.604, "M/9": 0.594, "M/16": 0.618};
   let flights=0;   // the first flight plays at full length; later ones run faster
   const CANCEL=Symbol('cancel');
-  const url=p=>base+p;
+  const url=p=>base+p+(p.endsWith('-glyphs.jpg')?'?v=20261209':''); // glyph cleanup 2026-12-09
   const frameURL=(g,n)=>url(`GUESSING GAME/ANIMATION/${g} GLYPH/${n}.png`);
   const placedURL=g=>SPLIT[g]?url(`GUESSING GAME/ANIMATION/${g} GLYPH/placed.png`):frameURL(g,groups[g].count);
   function delay(ms){const e=epoch;return new Promise((resolve,reject)=>{const key=K.timeout(()=>{pending.delete(key);e===epoch?resolve():reject(CANCEL);},ms);pending.set(key,reject);});}
@@ -52,7 +52,7 @@ window.Chapter4 = (() => {
   function run(fn){Promise.resolve().then(fn).catch(e=>{if(e===CANCEL)return;console.error(e);busy=false;notice('This step could not load. Check your connection and retry.');next('RETRY',()=>go(beat===8?7:beat));});}
   function notice(text){E('notice').textContent=text;E('notice').hidden=false;}
   function preload(src){if(images.has(src))return images.get(src);const promise=new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>{images.delete(src);reject(Error('Missing image: '+src));};im.src=src;});images.set(src,promise);return promise;}
-  async function ready(){if(!loading){const paths=['cartouche-blank-outline.jpg','hieroglyphic-line-blurred-cartouche.jpg',...reveals.flatMap(r=>[`cartouche-${r.id}-glyphs.jpg`,`UNCOVERING GAME/cartouche-reveal-${r.id}.jpg`])].map(url);paths.push('./assets/images/sacred-hieroglyph.jpg');for(const [g,d] of Object.entries(groups)){for(let n=1;n<=d.count;n++)paths.push(frameURL(g,n));if(SPLIT[g])paths.push(placedURL(g));}loading=Promise.all(paths.map(preload)).catch(e=>{loading=null;throw e;});}await loading;}
+  async function ready(){if(!loading){const paths=['cartouche-blank-outline.jpg','hieroglyphic-line-blurred-cartouche.jpg',...reveals.flatMap(r=>[`cartouche-${r.id}-glyphs.jpg`,`UNCOVERING GAME/cartouche-reveal-${r.id}.jpg`])].map(url);paths.push('./assets/images/sacred-hieroglyph-clean.jpg?v=20261209');for(const [g,d] of Object.entries(groups)){for(let n=1;n<=d.count;n++)paths.push(frameURL(g,n));if(SPLIT[g])paths.push(placedURL(g));}loading=Promise.all(paths.map(preload)).catch(e=>{loading=null;throw e;});}await loading;}
   function play(path){const a=document.createElement('audio');a.src=url('AUDIO/'+path+'.m4a')+'?v=20261117'; /* Round 3: version tag so phones fetch the re-recorded clips */a.preload='auto';root.append(a);sounds.add(a);const done=()=>{sounds.delete(a);a.remove();};a.onended=done;a.onerror=()=>{notice('Audio could not load. Tap again to retry.');done();};a.play().catch(()=>{notice('Sound could not play. Check volume and tap again.');done();});}
   function next(label,fn){E('next').disabled=false;E('next').textContent=label;E('next').hidden=false;E('next').onclick=()=>{E('next').hidden=true;E('next').onclick=null;run(fn);};}
   function copy(h='',p=''){title.textContent=h;body.textContent=p;E('copy').hidden=false;}
@@ -64,7 +64,7 @@ window.Chapter4 = (() => {
   function lineCrop(box){const el=E('intro-art'),im=el.firstElementChild;el.hidden=false;im.src=url('hieroglyphic-line-blurred-cartouche.jpg');const scale=Math.min(innerWidth/(box[2]-box[0]),innerHeight*.65/(box[3]-box[1]));Object.assign(el.style,{left:'0px',top:(innerHeight-(box[3]-box[1])*scale)/2+'px',width:innerWidth+'px',height:(box[3]-box[1])*scale+'px',opacity:1});Object.assign(im.style,{width:4000*scale+'px',height:189*scale+'px',left:-box[0]*scale+'px',top:-box[1]*scale+'px'});}
   const mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t);
   async function intro(){
-    E('cartouche').hidden=true;copy();let el=E('intro-art'),im=el.firstElementChild;el.hidden=false;im.src='./assets/images/sacred-hieroglyph.jpg';const w=Math.min(innerWidth,innerHeight*.72*1708/1317),h=w*1317/1708;
+    E('cartouche').hidden=true;copy();let el=E('intro-art'),im=el.firstElementChild;el.hidden=false;im.src='./assets/images/sacred-hieroglyph-clean.jpg?v=20261209'; /* the cleaned plate (writing kit cleaned too) */const w=Math.min(innerWidth,innerHeight*.72*1708/1317),h=w*1317/1708;
     el.style.cssText=`left:${(innerWidth-w)/2}px;top:${(innerHeight-h)/2}px;width:${w}px;height:${h}px`;im.style.cssText='width:100%;height:100%;left:0;top:0';await delay(500);
     beat=2;root.dataset.beat=2;const old=im.cloneNode();old.className='c4-crossfade';root.append(old);old.style.cssText=`position:absolute;z-index:2;left:${(innerWidth-w)/2}px;top:${(innerHeight-h)/2}px;width:${w}px;height:${h}px;pointer-events:none`;
     const initial=[2959.5,20,3522.5,168];lineCrop(initial);await tween(700,t=>{old.style.opacity=1-t;el.style.opacity=t;});old.remove();

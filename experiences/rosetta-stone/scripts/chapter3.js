@@ -5,7 +5,10 @@ window.Chapter3 = (()=>{
   root.innerHTML=`<div id="c3-three" hidden></div><div id="c3-return-bg" hidden style="position:absolute;inset:0;background:#000066;pointer-events:none"></div><div id="c3-frame"><img id="c3-art" alt="Rosetta Stone inscription"></div><img id="c3-second" alt="" hidden><video id="c3-movie" muted playsinline preload="auto" hidden src="./assets/video/glyph-to-3dm-video.mp4"></video><div id="c3-mask" hidden><div></div><div></div><div></div><div></div></div><div id="c3-copy"><h1 id="c3-title"></h1><p id="c3-body"></p><p id="c3-instruction" hidden>TAP THE BUTTONS TO GUESS</p><div id="c3-choices" hidden></div></div><button id="c3-next" hidden>Next</button><button id="c3-audio" hidden aria-label="Hear this sign"><img src="${imgPath}audio-icon.png" alt="">Hear this sign</button><div id="c3-notice" role="status" hidden></div><button id="c3-replay" hidden>Replay animation</button><button id="c3-hint" hidden>Hint?</button><span class="c3-hint-word" id="c3-sacred-hint" hidden>Sacred</span><span class="c3-hint-word" id="c3-writing-hint" hidden>Writing</span><button id="c3-tap" hidden aria-label="Tap the black ink"></button><button id="c3-motion" hidden>Tap to begin</button><div id="c3-verdict" role="status" hidden><img alt=""></div>`;
   document.body.append(root);
   const E=id=>document.getElementById('c3-'+id), picture=E('art'),frame=E('frame'),movie=E('movie');
-  const art={sacred:'sacred-hieroglyph.jpg',stela:'stela-zoomed.jpg',line:'hieroglyphic-line.jpg',isolated:'writing-hieroglyph-isolated.png',final:'glyph-to-3d-final-frame.png'};
+  /* Glyph cleanup 2026-12-09: before the animation the plate keeps the writing kit exactly as carved,
+     because that sign morphs into the 3D kit. From beat 11 (the return from the animation) on, the
+     fully cleaned plate is shown. Same size, same sign positions, so every region below still fits. */
+  const art={sacred:'sacred-hieroglyph.jpg?v=20261209',sacredClean:'sacred-hieroglyph-clean.jpg?v=20261209',stela:'stela-zoomed.jpg?v=20261209',line:'hieroglyphic-line.jpg',isolated:'writing-hieroglyph-isolated.png',final:'glyph-to-3d-final-frame.png'};
   const dimensions={sacred:[1708,1317],stela:[960,520],line:[4000,189],isolated:[1019,1543],final:[1149,1368]};
   // Round 3 (Peter, 2026-09-08): "words of the god" = flagstaff + teardrop + three plural
   // strokes. The water sign above them means "of" and must stay out, so `word` and
@@ -22,7 +25,7 @@ window.Chapter3 = (()=>{
   async function fade(el,on,ms=250){el.hidden=false;await tween(ms,t=>el.style.opacity=on?t:1-t);if(!on)el.hidden=true;}
   function bounds(el,r){Object.assign(el.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});}
   function fit(kind,cy=.5,maxHeight=.8){const [w,h]=dimensions[kind],s=Math.min(W()/w,H()*maxHeight/h);return{x:(W()-w*s)/2,y:H()*cy-h*s/2,w:w*s,h:h*s};}
-  function setArt(name,r,border=true){kind=name;rect={...r};frame.hidden=false;picture.src=imgPath+art[name];picture.style.cssText='';bounds(frame,r);frame.style.borderWidth=border?Math.max(3,W()*.012)+'px':'0';frame.style.opacity=1;}
+  function setArt(name,r,border=true){kind=name;rect={...r};frame.hidden=false;picture.src=imgPath+(name==='sacred'&&beat>=11?art.sacredClean:art[name]);picture.style.cssText='';bounds(frame,r);frame.style.borderWidth=border?Math.max(3,W()*.012)+'px':'0';frame.style.opacity=1;}
   function setRect(r){rect={...r};bounds(frame,r);}
   async function moveRect(to,ms){const from={...rect};await tween(ms,t=>{const q=ease(t);setRect(Object.fromEntries(Object.keys(from).map(k=>[k,mix(from[k],to[k],q)])));});}
   function plateRegion(box,r=rect){const [iw,ih]=dimensions[kind];return{x:r.x+box[0]/iw*r.w,y:r.y+box[1]/ih*r.h,w:(box[2]-box[0])/iw*r.w,h:(box[3]-box[1])/ih*r.h};}
