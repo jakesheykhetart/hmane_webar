@@ -4,7 +4,7 @@
 # that file straight from GitHub, so main never gets automatic commits and you never need to pull.
 #
 # Setup (once): repo -> Settings -> Secrets and variables -> Actions
-#   Secrets tab:   POSTHOG_PERSONAL_API_KEY = a PostHog personal API key with "Query: Read"
+#   Secrets tab:   POSTHOG_API_KEY          = a PostHog service account (or personal) API key with "Query: Read"
 #   Variables tab: POSTHOG_PROJECT_ID       = the number in your PostHog address (us.posthog.com/project/<number>)
 name: Update analytics page
 
@@ -37,7 +37,7 @@ jobs:
 
       - name: Read the latest visits from PostHog
         env:
-          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_API_KEY || secrets.POSTHOG_PERSONAL_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID || secrets.POSTHOG_PROJECT_ID }}
           POSTHOG_HOST: ${{ vars.POSTHOG_HOST || 'https://us.posthog.com' }}
         run: python3 tools/posthog-export.py "$RUNNER_TEMP/out/data.json"
