@@ -1,0 +1,55 @@
+# Refreshes the numbers on the analytics page (analytics/index.html).
+# Once a day, and whenever you press "Run workflow" on the Actions tab, this reads the portal's
+# visits from PostHog and saves them as data.json on the "analytics-data" branch. The page reads
+# that file straight from GitHub, so main never gets automatic commits and you never need to pull.
+#
+# Setup (once): repo -> Settings -> Secrets and variables -> Actions
+#   Secrets tab:   POSTHOG_PERSONAL_API_KEY = a PostHog personal API key with "Query: Read"
+#   Variables tab: POSTHOG_PROJECT_ID       = the number in your PostHog address (us.posthog.com/project/<number>)
+name: Update analytics page
+
+on:
+  schedule:
+    - cron: '17 8 * * *'     # every day, about 3 AM in Boston
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analytics-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the numbers saved so far
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if git fetch --depth=1 origin analytics-data 2>/dev/null; then
+            git show FETCH_HEAD:data.json > "$RUNNER_TEMP/out/data.json" || echo '{}' > "$RUNNER_TEMP/out/data.json"
+          else
+            echo '{}' > "$RUNNER_TEMP/out/data.json"
+          fi
+
+      - name: Read the latest visits from PostHog
+        env:
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID || secrets.POSTHOG_PROJECT_ID }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST || 'https://us.posthog.com' }}
+        run: python3 tools/posthog-export.py "$RUNNER_TEMP/out/data.json"
+
+      - name: Save to the analytics-data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          git init -q -b analytics-data
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -q -m "Analytics data $(date -u +%Y-%m-%d)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" analytics-data
