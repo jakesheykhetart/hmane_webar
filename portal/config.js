@@ -146,7 +146,7 @@ window.HMANE_CONFIG = {
   // ---- Visitor analytics (PostHog) — see ANALYTICS.md ----
   analytics: {
     enabled: true,
-    key: '',                            // PostHog project API key (starts with phc_). Empty = nothing is sent.
+    key: 'phc_mqhN3wF3RBHAoQHdJG48kXDJyWNetK3L2Nk3sMvPEMkD',                            // PostHog project API key (starts with phc_). Empty = nothing is sent.
     host: 'https://us.i.posthog.com',   // use https://eu.i.posthog.com if the PostHog project is in the EU region
     visitTimeoutMinutes: 30,            // a new visit starts after this long with nothing happening
     idleCapMinutes: 10,                 // stop counting time after this long with nothing happening (phone left on a bench)
