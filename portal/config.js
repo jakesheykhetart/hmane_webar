@@ -24,7 +24,11 @@ window.HMANE_CONFIG = {
     leaveTitle: 'Leave this experience and return to the gallery?',
     leaveYes: 'Yes',
     leaveNo: 'No',
-    openedInNewTab: 'Opened in a new tab. Come back here when you’re done.'
+    openedInNewTab: 'Opened in a new tab. Come back here when you’re done.',
+    resumingCamera: 'Welcome back — starting camera…',
+    findingFloor: 'Finding your floor…',
+    noExperiencesHere: 'Experiences are on the {floors}',   // {floors} = floors that have objects, e.g. "2nd Floor"
+    floorJoin: ' & '
   },
 
   // ---- Intro media ----
@@ -51,6 +55,7 @@ window.HMANE_CONFIG = {
       id: 'rosetta',
       title: 'Rashid (Rosetta) Stone',
       url: 'https://jakesheykhetart.github.io/hmane_webar/experiences/rosetta-stone/',
+      floor: 2,
       open: 'iframe',            // loads inside the portal; the user comes straight back to live AR
       thumb: 'assets/img/thumb-rosetta.png',
       // Tracking views: photos/frames from the gallery at different angles and distances.
@@ -67,13 +72,19 @@ window.HMANE_CONFIG = {
         { index: 3, name: 'right angle', w: 565, h: 800,
           outline: [[0.4582,-0.8146],[0.3057,-0.9041],[0.167,-0.9778],[0.0837,-0.9778],[0.1086,-0.543],[0.154,0.1409],[0.13,0.1721],[0.1305,0.4074],[0.1401,0.57],[0.1362,0.7108],[0.1559,1.0188],[0.6254,0.7952],[0.7016,0.7132],[0.7401,0.659],[0.7518,0.6347],[0.7814,0.3711],[0.7807,0.3508],[0.8267,-0.0465],[0.8487,-0.213],[0.8225,-0.2958],[0.7477,-0.4448],[0.7413,-0.4747]] },
         { index: 4, name: 'side-on with panels', w: 227, h: 800,
-          outline: [[0.465,0.1136],[0.4034,0.1147],[0.354,0.1169],[0.3263,0.126],[0.3269,0.2071],[0.3304,0.3646],[0.3201,0.3738],[0.3148,0.4397],[0.3148,0.489],[0.3094,0.5344],[0.3094,0.6456],[0.5868,0.5912],[0.6403,0.5594],[0.6674,0.5371],[0.6752,0.5268],[0.6811,0.4175],[0.6793,0.4096],[0.6883,0.2666],[0.6934,0.2125],[0.6712,0.1916],[0.6179,0.1609],[0.6129,0.1541]] }
+          outline: [[0.465,0.1136],[0.4034,0.1147],[0.354,0.1169],[0.3263,0.126],[0.3269,0.2071],[0.3304,0.3646],[0.3201,0.3738],[0.3148,0.4397],[0.3148,0.489],[0.3094,0.5344],[0.3094,0.6456],[0.5868,0.5912],[0.6403,0.5594],[0.6674,0.5371],[0.6752,0.5268],[0.6811,0.4175],[0.6793,0.4096],[0.6883,0.2666],[0.6934,0.2125],[0.6712,0.1916],[0.6179,0.1609],[0.6129,0.1541]] },
+        // 10–15: steep-angle / close-up frames from the Nov 2 gallery videos (added 2026-12-17)
+        { index: 12, name: 'close-up lower edge, steep (Dec 2026)', w: 450, h: 800,  // close-up: always counts as close-up (edge glow + tap anywhere)
+          outline: [[-0.6,-0.6],[1.6,-0.6],[1.6,1.6],[-0.6,1.6]] },
+        { index: 13, name: 'close-up right edge, steep (Dec 2026)', w: 450, h: 800,  // too close to map the outline: always counts as close-up (edge glow + tap anywhere)
+          outline: [[-0.6,-0.6],[1.6,-0.6],[1.6,1.6],[-0.6,1.6]] }
       ]
     },
     {
       id: 'dream-stela',
       title: 'Dream Stela of Thutmose IV',
       url: 'https://lens.snap.com/experience/7079c630-8eac-4e1c-aa23-5d5da8810fce',
+      floor: 2,
       open: 'tab',               // Snap lens: opens in a new tab (rebuild in-portal later)
       thumb: 'assets/img/thumb-dream-stela.png',
       targets: [
@@ -86,7 +97,15 @@ window.HMANE_CONFIG = {
         { index: 8, name: 'steep left angle', w: 339, h: 800,
           outline: [[0.8126,0.0626],[0.6897,0.0239],[0.5793,0.0166],[0.4481,0.0411],[0.2945,0.0998],[0.2381,0.1316],[0.1956,0.1633],[0.1556,0.2125],[0.1444,0.2385],[0.1435,0.2494],[0.1627,0.4262],[0.1618,0.4495],[0.1731,0.5526],[0.1754,0.6114],[0.1858,0.6664],[0.1989,0.6738],[0.8549,0.8484],[0.8588,0.5195],[0.8485,0.4702],[0.8405,0.0823]] },
         { index: 9, name: 'close-up inscription', w: 600, h: 800,
-          outline: [[2.9391,-0.8414],[2.7092,-1.1044],[2.418,-1.2927],[1.9313,-1.4246],[1.0973,-1.4648],[0.6872,-1.4189],[0.3304,-1.3264],[-0.0516,-1.0939],[-0.1677,-0.9401],[-0.1773,-0.8669],[-0.0347,0.2317],[-0.0479,0.3589],[0.0228,0.8773],[0.0269,1.1509],[0.0922,1.3789],[0.1848,1.3878],[2.4624,1.2009],[2.6794,0.4432],[2.6941,0.3219],[2.9752,-0.7567]] }
+          outline: [[2.9391,-0.8414],[2.7092,-1.1044],[2.418,-1.2927],[1.9313,-1.4246],[1.0973,-1.4648],[0.6872,-1.4189],[0.3304,-1.3264],[-0.0516,-1.0939],[-0.1677,-0.9401],[-0.1773,-0.8669],[-0.0347,0.2317],[-0.0479,0.3589],[0.0228,0.8773],[0.0269,1.1509],[0.0922,1.3789],[0.1848,1.3878],[2.4624,1.2009],[2.6794,0.4432],[2.6941,0.3219],[2.9752,-0.7567]] },
+        { index: 10, name: 'close-up figure, low angle (Dec 2026)', w: 450, h: 800,  // close-up: always counts as close-up (edge glow + tap anywhere)
+          outline: [[-0.6,-0.6],[1.6,-0.6],[1.6,1.6],[-0.6,1.6]] },
+        { index: 11, name: 'close-up left edge, steep (Dec 2026)', w: 450, h: 800,  // too close to map the outline: always counts as close-up (edge glow + tap anywhere)
+          outline: [[-0.6,-0.6],[1.6,-0.6],[1.6,1.6],[-0.6,1.6]] },
+        { index: 14, name: 'steep right side (Dec 2026)', w: 450, h: 800,
+          outline: [[0.7994,-0.344],[0.5646,-0.3093],[0.4006,-0.2339],[0.2492,-0.1118],[0.1162,0.0353],[0.0764,0.0922],[0.0492,0.1404],[0.0259,0.2041],[0.0199,0.2345],[0.0197,0.2465],[0.034,0.4324],[0.0339,0.4561],[0.0419,0.5596],[0.0441,0.6168],[0.0507,0.6707],[0.0582,0.6798],[0.6901,1.1513],[0.7716,0.6207],[0.7637,0.5272],[0.8601,-0.3251]] },
+        { index: 15, name: 'close-up inscription, angled (Dec 2026)', w: 450, h: 800,
+          outline: [[1.171,-0.5666],[0.8044,-0.8701],[0.372,-1.1357],[-0.3795,-1.4521],[-2.0328,-1.953],[-3.1526,-2.2107],[-4.4259,-2.4299],[-6.4011,-2.5396],[-7.2995,-2.4379],[-7.4662,-2.3167],[-8.2545,0.6631],[-8.6874,1.1493],[-9.3475,3.585],[-10.3162,5.4247],[-10.2584,7.0054],[-8.858,6.5376],[1.6188,2.1483],[1.4629,0.8795],[1.4169,0.7139],[1.2454,-0.4781]] }
       ]
     }
   ],
@@ -105,7 +124,7 @@ window.HMANE_CONFIG = {
 
   // ---- Tracking (MindAR) — tune on site ----
   tracking: {
-    targets: 'assets/targets/targets.mind',
+    targets: 'assets/targets/targets.mind?v=20261217',   // ?v= forces phones to fetch the new 16-view file
     // 1 = once an object is found, stop searching and give all the work to following it.
     // (With 2, the phone kept searching for the other object on every frame, which slowed
     // tracking to a few frames a second; the halo kept losing its lock before it could appear.)
@@ -142,6 +161,35 @@ window.HMANE_CONFIG = {
 
   // Museum tablets: return to the splash after this many minutes without interaction (0 = off)
   idleResetMinutes: 0,
+
+  // ---- Floors ----
+  // Each object has a floor; the portal works out which floor the visitor is on (floor-detect.js)
+  // and only shows that floor's thumbnails. ?floor=2 in the link forces a floor for testing.
+  floors: {
+    enabled: true,
+    tfjs: 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.16.0/dist/tf.min.js',   // keep in step with MindAR's (4.16.0)
+    script: 'floor-detect.js?v=20261217',
+    labels: { 1: '1st Floor', 2: '2nd Floor', 3: '3rd Floor' },
+    defaultFloor: 2,        // shown after fallbackMs if the floor still isn't known
+    fallbackMs: 5000,
+    model: 'assets/floor-model/model.json',
+    classifier: 'assets/floor-model/floor-classifier.json',
+    everyMs: 1000,          // how often a camera frame is checked
+    averageFrames: 4,       // answers averaged together
+    minConfidence: 0.85,    // averaged confidence needed to count
+    confirmFrames: 4,       // confident answers in a row before the floor changes
+    minContrast: 14,        // frames flatter than this (blank wall, covered lens) are ignored
+    objectHoldMs: 20000     // after an object is recognised, trust its floor this long
+  },
+
+  // ---- Picking up where the visitor left off ----
+  // If the phone locks, the visitor switches apps, or the browser reloads the page, the portal comes
+  // back to the live camera (or the experience they were in) instead of the splash. Closing the tab
+  // ends the visit: the next open starts fresh. Set minutes to 0 to turn this off.
+  resume: {
+    minutes: 30,           // after this long away, start fresh from the splash
+    cameraCheckMs: 2000    // how often to check the camera feed is still alive (restarts it if not)
+  },
 
   // ---- Visitor analytics (PostHog) — see ANALYTICS.md ----
   analytics: {

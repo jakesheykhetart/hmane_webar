@@ -210,9 +210,10 @@ body { position: fixed; inset: 0; }
 .hint__thumbs { display: flex; gap: 8px; flex: none; transition: opacity 300ms ease; }
 .hint__thumbs { gap: 12px; }
 .hint__thumbs img {
-  height: clamp(56px, 10vmin, 92px); width: auto; display: block;
+  /* 1.75× the original clamp(56px, 10vmin, 92px) (2026-12-16) */
+  height: clamp(98px, 17.5vmin, 161px); width: auto; display: block;
   /* transparent cut-outs: the glow follows each object's silhouette, like the halo in the camera view */
-  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.6));
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 9px rgba(255, 255, 255, 0.6));
 }
 .hint__text { margin: 0; font-size: clamp(14px, 3.6vmin, 20px); line-height: 1.35; color: #fff; }
 /* once an object is recognised: thumbnails go, the tap prompt is centred */
@@ -323,3 +324,19 @@ body.state-help #cards { opacity: 1; visibility: visible; background: rgba(0, 1,
   .hm-btn--prompt { animation: none; }
   .found-chip, .edge-glow.on { animation: none; }
 }
+
+/* ---------- Floor badge (2026-12-16) ---------- */
+.floor-badge {
+  position: absolute; left: 50%; top: calc(var(--edge) + var(--safe-t));
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: rgba(0, 1, 39, 0.72);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid rgba(232, 176, 94, 0.55);
+  color: var(--gold); font-size: clamp(13px, 3.2vmin, 17px); letter-spacing: 0.08em; text-transform: uppercase;
+  pointer-events: none !important; white-space: nowrap;
+  transition: opacity 300ms ease;
+}
+.floor-badge[hidden] { display: none; }
+.floor-badge.unknown { color: var(--body); text-transform: none; letter-spacing: 0; }
+.hint.no-thumbs .hint__thumbs { display: none; }

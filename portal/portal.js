@@ -13,6 +13,27 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms) => new Promise(r => setTimeout(r, reduced ? Math.min(ms, 150) : ms));
 
+  // ---------- resume (phone locked, app switched, page reloaded) ----------
+  // sessionStorage belongs to this browser tab and is wiped when the tab is closed, so closing the
+  // page is what ends a visit. Locking the phone or a browser reload keeps it.
+  const RES = CFG.resume || {}, RESUME_KEY = 'hmane:portal:resume';
+  const resumeMs = (RES.minutes ?? 30) * 60000;
+  function saveResume(patch) {
+    if (!resumeMs) return;
+    try {
+      const cur = JSON.parse(sessionStorage.getItem(RESUME_KEY) || '{}');
+      sessionStorage.setItem(RESUME_KEY, JSON.stringify(Object.assign(cur, patch, { t: Date.now() })));
+    } catch (e) {}
+  }
+  function loadResume() {
+    if (!resumeMs) return null;
+    try {
+      const v = JSON.parse(sessionStorage.getItem(RESUME_KEY) || 'null');
+      return v && v.inAR && Date.now() - v.t < resumeMs ? v : null;
+    } catch (e) { return null; }
+  }
+  function clearResume() { try { sessionStorage.removeItem(RESUME_KEY); } catch (e) {} }
+
   const els = {
     splash: $('#splash'), tap: $('#tapToBegin'),
     intro: $('#intro'), video: $('#introVideo'), skip: $('#skipIntro'),
@@ -34,8 +55,7 @@
   els.begin.textContent = TXT.begin;
   els.retry.textContent = TXT.retry;
   // thumbnails of the objects to look for (shown while searching)
-  els.hint.querySelector('.hint__thumbs').innerHTML =
-    CFG.objects.map(o => `<img src="${o.thumb}" alt="${o.title}">`).join('');
+  // (thumbnails are drawn per floor by renderFloor() below)
   els.expClose.textContent = TXT.backToPortal;
   els.leave.querySelector('.leave-check__title').textContent = TXT.leaveTitle;
   els.leaveYes.textContent = TXT.leaveYes;
@@ -55,6 +75,7 @@
     for (const s of [els.splash, els.intro, els.cards, els.ar]) s.classList.toggle('is-on', s.id === name || (name === 'help' && s.id === 'ar'));
     if (name === 'help') els.cards.classList.add('is-on');
     els.intro.setAttribute('aria-hidden', name !== 'intro');
+    const fb = document.getElementById('floorBadge'); if (fb) fb.hidden = !(name === 'ar' || name === 'help');
   }
 
   // ---------- 1. splash ----------
@@ -136,7 +157,7 @@
   }
   function setHint(found) {
     els.hint.classList.toggle('found', found);
-    els.hint.querySelector('.hint__text').textContent = found ? TXT.hintFound : TXT.hintSearching;
+    els.hint.querySelector('.hint__text').textContent = found ? TXT.hintFound : searchingText();
     if (!found) setSight([]);
   }
   // Found objects: a "Tap to explore" button each; in close-up (outline doesn't fit on screen, or the
@@ -164,11 +185,83 @@
     els.hint.classList.toggle('found', list.length > 0);
     els.hint.classList.toggle('has-chips', list.length > 0);
     els.hint.querySelector('.hint__text').textContent =
-      !list.length ? TXT.hintSearching : anyHalo || list.length > 1 ? TXT.hintFound : (TXT.hintClose || TXT.hintFound);
+      !list.length ? searchingText() : anyHalo || list.length > 1 ? TXT.hintFound : (TXT.hintClose || TXT.hintFound);
     // brief delay so the edges don't flash while the halo is still locking on
     clearTimeout(closeTimer);
     if (close) closeTimer = setTimeout(() => els.edgeGlow.classList.add('on'), 350);
     else els.edgeGlow.classList.remove('on');
+  }
+
+  // ---------- floors ----------
+  // The portal names the floor the visitor is on and only shows the thumbnails of objects on that
+  // floor. Until the floor is known it says "Finding your floor…"; after floors.fallbackMs it shows
+  // the default floor's thumbnails anyway so nobody is left without a hint.
+  const FL = CFG.floors || {};
+  const floorName = (n) => (FL.labels && FL.labels[n]) || (n + '');
+  let FLOOR = { floor: null, start() {}, stop() {}, sawObject() {} };   // replaced once floor-detect.js loads
+  let floorFallback = false, floorFallbackTimer = null, thumbsFor = undefined;
+  els.floorBadge = $('#floorBadge');
+  if (!els.floorBadge) {
+    $('#arUi').insertAdjacentHTML('afterbegin', '<div id="floorBadge" class="floor-badge unknown" role="status" hidden></div>');
+    els.floorBadge = $('#floorBadge');
+  }
+  // TensorFlow.js and the floor model load only once the camera is running, so they don't slow the intro.
+  // Same TensorFlow.js version as the one inside MindAR (they share one engine).
+  const loadScript = (src) => new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = src; sc.async = true;
+    sc.onload = res; sc.onerror = () => rej(new Error('failed to load ' + src)); document.head.appendChild(sc);
+  });
+  let floorLoading = null;
+  function loadFloorDetection() {
+    if (!floorLoading) floorLoading = (async () => {
+      if (FL.enabled === false) return;
+      if (!window.tf) await loadScript(FL.tfjs || 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.16.0/dist/tf.min.js');
+      if (!window.HMANE_FLOOR) await loadScript(FL.script || 'floor-detect.js');
+      FLOOR = window.HMANE_FLOOR;
+      FLOOR.onChange = onFloorChange;
+      if (FLOOR.floor != null) onFloorChange(FLOOR.floor, FLOOR.source);
+    })().catch(e => console.warn('Floor detection unavailable:', e));
+    return floorLoading;
+  }
+  function shownFloor() { return FLOOR.floor != null ? FLOOR.floor : floorFallback ? FL.defaultFloor : null; }
+  function objectsOn(floor) { return CFG.objects.filter(o => !o.floor || o.floor === floor); }
+  function floorsWithObjects() { return [...new Set(CFG.objects.map(o => o.floor).filter(Boolean))].sort(); }
+  function searchingText() {
+    const f = shownFloor();
+    if (f == null) return TXT.findingFloor;
+    if (!objectsOn(f).length) {
+      const where = floorsWithObjects().map(floorName).join(TXT.floorJoin || ' & ');
+      return (TXT.noExperiencesHere || 'Experiences are on the {floors}').replace('{floors}', where);
+    }
+    return TXT.hintSearching;
+  }
+  function renderFloor() {
+    const f = shownFloor();
+    if (els.floorBadge) {
+      els.floorBadge.hidden = !(state === 'ar' || state === 'help');
+      els.floorBadge.textContent = FLOOR.floor != null ? floorName(FLOOR.floor) : TXT.findingFloor;
+      els.floorBadge.classList.toggle('unknown', FLOOR.floor == null);
+    }
+    if (thumbsFor !== f) {
+      thumbsFor = f;
+      const list = f == null ? [] : objectsOn(f);
+      els.hint.querySelector('.hint__thumbs').innerHTML = list.map(o => `<img src="${o.thumb}" alt="${o.title}">`).join('');
+      els.hint.classList.toggle('no-thumbs', !list.length);
+    }
+    if (!els.hint.classList.contains('has-chips')) els.hint.querySelector('.hint__text').textContent = searchingText();
+  }
+  function onFloorChange(floor, source) {
+    clearTimeout(floorFallbackTimer); floorFallback = false;
+    A.track('floor_detected', { floor, source });
+    renderFloor();
+  }
+  function startFloorDetection() {
+    if (FLOOR.floor == null && FL.fallbackMs > 0) {
+      clearTimeout(floorFallbackTimer);
+      floorFallbackTimer = setTimeout(() => { if (FLOOR.floor == null) { floorFallback = true; renderFloor(); } }, FL.fallbackMs);
+    }
+    renderFloor();
+    loadFloorDetection().then(() => FLOOR.start(() => { const AR = window.HMANE_AR, sys = AR && AR.running && AR._sys && AR._sys(); return sys && sys.video; }));
   }
 
   async function waitForAR() {
@@ -177,13 +270,14 @@
   }
 
   let cameraAskedAt = 0, cameraStarts = 0;
-  async function enterAR() {
+  async function enterAR(statusText) {
     cameraAskedAt = performance.now();
+    saveResume({ inAR: true });
     show('ar');
     els.begin.hidden = true;
     fade(els.galleries, false, 300);
     setHint(false);
-    setStatus(TXT.startingCamera, { loading: true });
+    setStatus(statusText || TXT.startingCamera, { loading: true });
     const AR = await ensureMounted();
     await AR.start();
   }
@@ -193,6 +287,7 @@
       arMounted = true;
       AR.onVideo = () => {                       // show the camera as soon as it's live
         setStatus('');
+        startFloorDetection();
         A.track('camera_started', { restart: cameraStarts++ > 0, wait_ms: cameraAskedAt ? Math.round(performance.now() - cameraAskedAt) : null });
         cameraAskedAt = 0;
       };
@@ -201,7 +296,10 @@
         setStatus(TXT.cameraError, { retry: true });
         A.track('camera_blocked', { error: String((d && (d.error || d.name || d.message)) || d || 'unknown').slice(0, 80) });
       };
-      AR.onSightChange = (list) => { if (state === 'ar') setSight(list); };
+      AR.onSightChange = (list) => {
+        list.forEach(x => FLOOR.sawObject(x.obj));   // a recognised object proves which floor this is
+        if (state === 'ar') setSight(list);
+      };
       AR.onTap = openExperience;
       AR.mount(els.stage);
     }
@@ -242,6 +340,7 @@
       return;   // camera is released/restored by the visibility handler below
     }
     inExperience = obj;
+    saveResume({ exp: obj.id });
     setTimeout(() => {
       window.HMANE_AR.stop();                      // free the camera for the experience
       const u = new URL(obj.url, location.href);
@@ -257,6 +356,7 @@
     if (!inExperience) return;
     A.experienceClosed(how || 'back_button');
     inExperience = null;
+    saveResume({ exp: null });
     hideLeaveCheck();
     els.frame.src = 'about:blank';
     els.exp.hidden = true;
@@ -306,18 +406,79 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { els.toast.hidden = true; }, 4500);
   }
 
-  // Release the camera when the tab is hidden (new tab, app switch) and restore it on return
-  document.addEventListener('visibilitychange', () => {
+  // ---------- coming back after the phone was locked / the app was switched ----------
+  // The browser kills the camera while the page is hidden. Release it ourselves when hidden and start
+  // it again on return. If the visitor was inside an experience whose live camera died (Rosetta
+  // chapters 1–2), reload that experience; it picks up at the visitor's saved chapter.
+  let hiddenAt = 0;
+  function cameraTrack(videoEl) {
+    const so = videoEl && videoEl.srcObject;
+    return so && so.getVideoTracks ? so.getVideoTracks()[0] : null;
+  }
+  function portalCameraDead() {
+    const AR = window.HMANE_AR, sys = AR && AR.running && AR._sys && AR._sys();
+    const t = sys && cameraTrack(sys.video);
+    return !!(sys && (!t || t.readyState === 'ended'));
+  }
+  function restartPortalCamera(text) {
     const AR = window.HMANE_AR;
-    if (!AR || !arMounted || inExperience) return;
-    if (document.hidden) AR.stop();
-    else if (state === 'ar' || state === 'help') { setStatus(TXT.startingCamera, { loading: true }); AR.start(); }
-  });
+    if (!AR || !arMounted || inExperience || !(state === 'ar' || state === 'help')) return;
+    setStatus(text || TXT.startingCamera, { loading: true });
+    if (AR.running) AR.stop();
+    AR.start();
+  }
+  function experienceCameraDead() {
+    try {
+      const d = els.frame.contentDocument;
+      if (!d) return false;
+      const wrap = d.getElementById('ar-wrap');
+      if (!wrap || getComputedStyle(wrap).display === 'none') return false;   // not in a live-camera part
+      const v = d.querySelector('a-scene video');
+      const t = cameraTrack(v);
+      return !!v && (!t || t.readyState === 'ended');
+    } catch (e) { return false; }   // cross-origin experience: nothing we can check
+  }
+  function reloadExperience() {
+    if (!inExperience) return;
+    const u = new URL(inExperience.url, location.href);
+    u.searchParams.set('from', 'portal');   // no nr=1, so the experience resumes at the saved chapter
+    A.track('experience_reloaded', { object: inExperience.id, reason: 'camera_lost' });
+    els.frame.src = u.toString();
+  }
+  function onHide() {
+    hiddenAt = Date.now();
+    saveResume({});
+    const AR = window.HMANE_AR;
+    if (AR && arMounted && !inExperience) AR.stop();
+  }
+  function onShow(how) {
+    const away = hiddenAt ? Math.round((Date.now() - hiddenAt) / 1000) : null;
+    hiddenAt = 0;
+    if (state === 'ar' || state === 'help' || inExperience) A.track('portal_returned', { how, away_seconds: away, in_experience: inExperience ? inExperience.id : null });
+    if (inExperience) {
+      // give the browser a moment to hand the camera back before deciding it's gone
+      setTimeout(() => { if (inExperience && experienceCameraDead()) reloadExperience(); }, 1200);
+      return;
+    }
+    restartPortalCamera();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) onHide(); else onShow('visible'); });
+  addEventListener('pagehide', () => saveResume({}));
+  // Restored from the browser's back/forward cache: the old camera stream is gone
+  addEventListener('pageshow', (e) => { if (e.persisted) onShow('bfcache'); });
+
+  // Watchdog: some phones end the camera without hiding the page (a call, Siri, another app grabbing it)
+  if ((RES.cameraCheckMs ?? 2000) > 0) setInterval(() => {
+    if (document.hidden) return;
+    if (!inExperience && portalCameraDead()) { A.track('camera_lost'); restartPortalCamera(); }
+  }, RES.cameraCheckMs ?? 2000);
+  // keep the resume timestamp fresh while the visitor is active
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (state === 'ar' || inExperience) saveResume({}); }, { passive: true }));
 
   // ---------- idle reset for museum tablets ----------
   if (CFG.idleResetMinutes > 0) {
     let idle;
-    const arm = () => { clearTimeout(idle); idle = setTimeout(() => { if (state !== 'splash' && !inExperience) { A.endVisit('idle_reset'); location.href = location.pathname; } }, CFG.idleResetMinutes * 60000); };
+    const arm = () => { clearTimeout(idle); idle = setTimeout(() => { if (state !== 'splash' && !inExperience) { A.endVisit('idle_reset'); clearResume(); location.href = location.pathname; } }, CFG.idleResetMinutes * 60000); };
     ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, arm, { passive: true }));
     arm();
   }
@@ -339,6 +500,9 @@
           const secs = Math.max(1, (performance.now() - s.t0) / 1000), pc = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
           return 'search ' + (s.search / secs).toFixed(1) + '/s, hits ' + pc(s.searchHits, s.search) + ' · track ok ' + pc(s.trackOk, s.track) + ' (' + s.track + ')'; })(),
         'tracking keyframe: ' + (window.HMANE_TRACK_KEYFRAME ? '128 px' : '256 px'),
+        (() => { const F = window.HMANE_FLOOR; if (!F) return 'floor: —';
+          const pr = F.probs ? Object.entries(F.probs).map(([k, v]) => k + 'F ' + Math.round(v * 100) + '%').join(' ') : (F.error ? 'model error' : F.ready ? 'waiting' : 'loading');
+          return 'floor: ' + (F.floor != null ? F.floor + ' (' + F.source + ')' : '?') + ' · ' + pr; })(),
         ...CFG.objects.map(o => {
           const views = o.targets || [{ index: o.targetIndex, name: 'main' }];
           const on = views.find(v => st[v.index] && st[v.index].showing);
@@ -352,6 +516,18 @@
   }
 
   // ---------- go ----------
+  const resumed = params.get('start') === 'ar' ? null : loadResume();
   if (params.get('start') === 'ar') { introDone = true; els.video.removeAttribute('src'); enterAR(); }
+  else if (resumed) {
+    // The page was reloaded mid-visit (phone locked for a while, browser freed memory): skip the
+    // splash and intro and go back to where the visitor was.
+    introDone = true; els.video.removeAttribute('src');
+    const obj = resumed.exp && CFG.objects.find(o => o.id === resumed.exp && o.open !== 'tab');
+    A.track('visit_resumed', { into: obj ? 'experience' : 'camera', object: obj ? obj.id : null, away_seconds: Math.round((Date.now() - resumed.t) / 1000) });
+    if (obj) {
+      show('ar'); setHint(false);
+      ensureMounted().then(() => openExperience(obj));
+    } else enterAR(TXT.resumingCamera);
+  }
   else show('splash');
 })();
