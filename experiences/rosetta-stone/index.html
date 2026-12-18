@@ -1398,8 +1398,18 @@ const CH2 = {
             determinative: {x0:105, y0:45, x1:362, y1:473},   /* 2026-12-09: x1 375 -> 362, midway between the cleaned stela sign (ends x 333) and the hand (starts x 391) */
             full         : {x0:85,  y0:45, x1:890, y1:473} },
 
-  /* Fraction of screen HEIGHT the stele must fill before we freeze. */
-  closeFrac: { phone:0.75, tablet:0.85 },
+  /* Fraction of screen HEIGHT the stele must fill before we freeze.
+     2026-12-18: was 0.75 / 0.85. At 0.75 the tracking target nearly fills the
+     camera frame, which is exactly where MindAR starts dropping the lock, so
+     visitors who did as asked often lost tracking just before the freeze. */
+  closeFrac: { phone:0.65, tablet:0.80 },
+  /* Above this the stele is taller than the screen: tracking is about to drop,
+     so ask the visitor to step back instead of freezing. */
+  tooCloseFrac: 1.05,
+  /* Beat 2 only freezes once the band has stayed within this distance (fraction
+     of screen width) of where it was for t.settle seconds. Lets MindAR's
+     smoothing catch up with the camera, so the frozen frame and the band agree. */
+  steadyFrac: 0.025,
 
   /* How long to wait for the visitor to raise the phone before giving up on AR
      and running the still fallback. 3s was far too brisk — reading the prompt,
@@ -1411,7 +1421,10 @@ const CH2 = {
 
   /* Round 2 pacing: fadeIn, hold, cutHold, zoom, zoomHold and slide trimmed.
      Reading delays (audioIn, nextIn, detHold) unchanged. */
-  t: { fadeIn:1.0, hold:1.0, settle:0.5, timeout:3.0,
+  /* 2026-12-18: timeout (3 s, after which beat 2 froze on whatever pose it had,
+     tracked or not) replaced by guideTimeout: up to 15 s of guidance, then the
+     still-image path if a good lock never came. lostGrace rides out brief dropouts. */
+  t: { fadeIn:1.0, hold:1.0, settle:0.6, guideTimeout:15.0, lostGrace:0.4,
        bandFade:0.5, bandHold:1.0, promptFade:0.5,
        cutHold:0.5, zoom:1.8, zoomHold:0.4,
        detFade:0.25, detHold:1.25,
@@ -1447,6 +1460,8 @@ const CH2 = {
     t10      : 'What do these hieroglyphs mean?',
     b10      : 'Tap the buttons to guess',
     moveClose: 'Move phone closer',
+    stepBack : 'Step back a little',
+    steady   : 'Hold steady',
     acquire  : 'Point your device at the Rosetta Stone',
     /* Names the signs, not just "sounds". "Hear these sounds" left it ambiguous —
        which sounds, and whose? "These phonograms" points at the cluster
@@ -1641,9 +1656,9 @@ function bandRectFromStill(){
   return { x:a.x, y:a.y, w:c.x-a.x, h:c.y-a.y };
 }
 
-function showAcquire(){
+function showAcquire(text){
   const el = $('c2-acquire');
-  el.textContent = CH2.copy.acquire;
+  el.textContent = text || CH2.copy.acquire;
   el.style.fontSize = S(CFG.type.title)+'px';
   el.style.borderWidth = (vw()*CH2.borderFrac)+'px';
   el.style.padding = `${S(18)}px ${S(16)}px`;
@@ -1667,38 +1682,85 @@ async function c2beat1(){
 }
 
 /* =================== 2 — move closer, then freeze =================== */
+/* 2026-12-18 rewrite. The old loop polled the anchor's pose every frame and froze
+   after 3 s no matter what. MindAR keeps the LAST pose on the anchor when it loses
+   the target, so a visitor who moved in close (where tracking drops) got a freeze
+   on a stale pose: the band landed where the line was seconds earlier, or off
+   screen, and the tap target went with it. Now we only measure while the target is
+   actually tracked, only freeze when the band is fully on screen and has held
+   still long enough for the pose smoothing to catch up, and guide the visitor with
+   the same un-blurred bottom bar as re-acquisition (the old blur hid the camera
+   they were trying to aim). If no good lock comes within guideTimeout, run the
+   still-image path, which always highlights the right line. */
+function c2bandOK(r){
+  if(!r || ![r.x,r.y,r.w,r.h].every(Number.isFinite)) return false;
+  const W = vw(), H = vh(), mx = 0.01*W, my = 0.04*H;
+  return r.w > 0.2*W && r.h > 2 &&
+         r.x >= -mx && r.x + r.w <= W + mx &&
+         r.y >= my  && r.y + r.h <= H - my;
+}
+const c2drift = (a, b) => Math.max(Math.abs(a.x-b.x), Math.abs(a.y-b.y),
+                                   Math.abs((a.x+a.w)-(b.x+b.w)), Math.abs((a.y+a.h)-(b.y+b.h)));
+
 async function c2beat2(){
   A.beat = 22;
   const need = isTablet() ? CH2.closeFrac.tablet : CH2.closeFrac.phone;
-  const pr = $('c2-prompt');
-  pr.textContent = CH2.copy.moveClose;
-  pr.style.fontSize = S(CFG.type.title)+'px';
-  pr.style.left = S(CFG.px.margin)+'px';
-  pr.style.width = (vw()-2*S(CFG.px.margin))+'px';
-  pr.style.top = (vh()/2 - S(CFG.type.title))+'px';
-
-  let prompted = false, crossed = null;
+  const target = $('stone-target');
   const t0 = HMANEClock.now();
-  await new Promise(res=>{ (function poll(){
-    const f = steleScreenFrac(), el = HMANEClock.now()-t0;
-    if(f >= need){
-      if(crossed === null) crossed = HMANEClock.now();
-      if(HMANEClock.now()-crossed >= CH2.t.settle*1000) return res();
+  let shown = null, lastSeen = t0, lastFrac = 0, anchor = null, steadySince = 0, lastGood = null;
+  const say = text => {
+    if(text === shown) return;
+    shown = text;
+    if(text) showAcquire(text); else hideAcquire();
+  };
+
+  const outcome = await new Promise(res=>{ (function poll(){
+    const now = HMANEClock.now(), el = now - t0;
+    const tracked = target.object3D.visible;
+
+    if(tracked){
+      lastSeen = now;
+      const f = steleScreenFrac(), r = bandScreenRect();
+      lastFrac = f;
+      const onScreen = c2bandOK(r);
+      if(onScreen) lastGood = { r, t:now };
+
+      if(f < need){
+        anchor = null;
+        if(el > 250) say(CH2.copy.moveClose);
+      } else if(!onScreen || f > CH2.tooCloseFrac){
+        anchor = null;
+        say(CH2.copy.stepBack);
+      } else {
+        if(!anchor || c2drift(r, anchor) > CH2.steadyFrac*vw()){ anchor = r; steadySince = now; }
+        if(now - steadySince >= CH2.t.settle*1000) return res('freeze');
+        if(el > 250) say(CH2.copy.steady);
+      }
     } else {
-      crossed = null;
-      if(!prompted && el > 250){ prompted = true; c2veil(true, CH2.t.promptFade); fadeEl(pr,1,CH2.t.promptFade); }
+      anchor = null;
+      if(now - lastSeen > CH2.t.lostGrace*1000)
+        say(lastFrac >= need*0.9 ? CH2.copy.stepBack : CH2.copy.acquire);
     }
-    if(el >= CH2.t.timeout*1000) return res();
+
+    if(el >= CH2.t.guideTimeout*1000){
+      /* Out of time. Accept a lock that is live and on screen right now even if
+         not fully steady; otherwise the still path. */
+      if(tracked && lastGood && now - lastGood.t < 100) return res('freeze');
+      return res('fallback');
+    }
     HMANEClock.frame(poll);
   })(); });
 
-  if(prompted){ c2veil(false, CH2.t.promptFade); fadeEl(pr,0,CH2.t.promptFade); await wait(CH2.t.promptFade*1000); }
+  hideAcquire();
 
-  /* freeze — pause first, then read the pose so the rect matches the held frame */
-  try { document.querySelector('a-scene').systems['mindar-image-system'].pause(); }
-  catch(e){ console.warn('pause failed', e); }
-  C2.band = bandScreenRect();
-  c2beat3();
+  if(outcome === 'freeze'){
+    /* freeze — pause first, then read the pose so the rect matches the held frame */
+    try { document.querySelector('a-scene').systems['mindar-image-system'].pause(); }
+    catch(e){ console.warn('pause failed', e); }
+    const r = target.object3D.visible ? bandScreenRect() : null;
+    if(c2bandOK(r)){ C2.band = r; return c2beat3(); }
+  }
+  c2fallback();   // no trustworthy pose — the still path always highlights the right line
 }
 
 /* =================== 3 — highlight the line =================== */
@@ -2352,7 +2414,7 @@ window.HMANELegacy={state:()=>({beat:A.beat}),viewerOpen:()=>V.open,lastStage:()
 window.addEventListener('load',()=>{const q=new URLSearchParams(location.search);if(q.has('ch3'))Chapter3.start(Math.max(1,Math.min(16,+q.get('ch3')||1)));});
 </script>
 <script src="./scripts/chapter3.js?v=20261209-glyphs"></script>
-<script src="./scripts/chapter4.js?v=20261209-glyphs"></script>
+<script src="./scripts/chapter4.js?v=20261218"></script>
 <script src="./scripts/chapter5.js?v=20261209-glyphs"></script>
 </body>
 </html>
