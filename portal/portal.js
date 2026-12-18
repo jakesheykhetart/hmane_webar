@@ -75,6 +75,7 @@
     for (const s of [els.splash, els.intro, els.cards, els.ar]) s.classList.toggle('is-on', s.id === name || (name === 'help' && s.id === 'ar'));
     if (name === 'help') els.cards.classList.add('is-on');
     els.intro.setAttribute('aria-hidden', name !== 'intro');
+    if (name !== 'ar' && typeof closeThumbView === 'function') closeThumbView();
     const fb = document.getElementById('floorBadge'); if (fb) fb.hidden = !(name === 'ar' || name === 'help');
   }
 
@@ -192,6 +193,35 @@
     else els.edgeGlow.classList.remove('on');
   }
 
+  // ---------- full-screen thumbnail view ----------
+  // Tapping a thumbnail shows that object large over a blurred, darkened camera view; the X (top right),
+  // a tap on the background or Esc closes it. Uses obj.photo if set (a larger image), else obj.thumb.
+  document.body.insertAdjacentHTML('beforeend',
+    '<div id="thumbView" class="thumb-view" role="dialog" aria-modal="true" hidden>' +
+    '<img class="thumb-view__img" alt="">' +
+    '<button class="thumb-view__close" type="button" aria-label="Close">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 19 M19 5 L5 19"/></svg></button></div>');
+  const tv = { el: $('#thumbView'), img: $('#thumbView .thumb-view__img'), close: $('#thumbView .thumb-view__close') };
+  let tvLastFocus = null;
+  function openThumbView(o) {
+    tvLastFocus = document.activeElement;
+    tv.img.src = o.photo || o.thumb;
+    tv.img.alt = o.title;
+    tv.el.hidden = false;
+    requestAnimationFrame(() => tv.el.classList.add('on'));
+    tv.close.focus({ preventScroll: true });
+    A.track('thumbnail_opened', { object: o.id });
+  }
+  function closeThumbView() {
+    if (tv.el.hidden) return;
+    tv.el.classList.remove('on');
+    setTimeout(() => { tv.el.hidden = true; tv.img.removeAttribute('src'); }, 220);
+    tvLastFocus && tvLastFocus.focus && tvLastFocus.focus({ preventScroll: true });
+  }
+  tv.close.addEventListener('click', (e) => { e.stopPropagation(); closeThumbView(); });
+  tv.el.addEventListener('click', (e) => { if (e.target === tv.el) closeThumbView(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeThumbView(); });
+
   // ---------- floors ----------
   // The portal names the floor the visitor is on and only shows the thumbnails of objects on that
   // floor. Until the floor is known it says "Finding your floor…"; after floors.fallbackMs it shows
@@ -245,7 +275,16 @@
     if (thumbsFor !== f) {
       thumbsFor = f;
       const list = f == null ? [] : objectsOn(f);
-      els.hint.querySelector('.hint__thumbs').innerHTML = list.map(o => `<img src="${o.thumb}" alt="${o.title}">`).join('');
+      const box = els.hint.querySelector('.hint__thumbs');
+      box.innerHTML = '';
+      for (const o of list) {   // each thumbnail opens a full-screen view of the object
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'thumb-btn';
+        b.setAttribute('aria-label', (TXT.thumbOpen || 'View') + ': ' + o.title);
+        b.innerHTML = `<img src="${o.thumb}" alt="">`;
+        b.addEventListener('click', (e) => { e.stopPropagation(); openThumbView(o); });
+        box.appendChild(b);
+      }
       els.hint.classList.toggle('no-thumbs', !list.length);
     }
     if (!els.hint.classList.contains('has-chips')) els.hint.querySelector('.hint__text').textContent = searchingText();

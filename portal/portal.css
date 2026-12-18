@@ -340,3 +340,37 @@ body.state-help #cards { opacity: 1; visibility: visible; background: rgba(0, 1,
 .floor-badge[hidden] { display: none; }
 .floor-badge.unknown { color: var(--body); text-transform: none; letter-spacing: 0; }
 .hint.no-thumbs .hint__thumbs { display: none; }
+
+/* ---------- Thumbnails open full screen (2026-12-18) ---------- */
+.hint__thumbs { pointer-events: auto; }              /* the hint itself ignores taps; its thumbnails don't */
+.thumb-btn { appearance: none; border: 0; padding: 0; margin: 0; background: none; cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent; transition: transform 150ms ease; }
+.thumb-btn:active { transform: scale(0.94); }
+.thumb-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+.thumb-view {
+  position: fixed; inset: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--edge) + var(--safe-t) + 56px) calc(var(--edge) + var(--safe-r)) calc(var(--edge) + var(--safe-b) + 24px) calc(var(--edge) + var(--safe-l));
+  background: rgba(0, 1, 39, 0);
+  -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0);
+  transition: background-color 220ms ease, backdrop-filter 220ms ease, -webkit-backdrop-filter 220ms ease;
+}
+.thumb-view[hidden] { display: none; }
+.thumb-view.on { background: rgba(0, 1, 39, 0.62); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.thumb-view__img {
+  width: 100%; height: 100%; object-fit: contain;      /* fills the screen (the thumbnail is scaled up) */
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 16px rgba(255, 255, 255, 0.55));
+  opacity: 0; transform: scale(0.85);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.thumb-view.on .thumb-view__img { opacity: 1; transform: none; }
+.thumb-view__close {
+  position: absolute; top: calc(var(--edge) + var(--safe-t)); right: calc(var(--edge) + var(--safe-r));
+  width: 48px; height: 48px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: 3px solid var(--gold); border-radius: 0; cursor: pointer;
+}
+.thumb-view__close svg { width: 22px; height: 22px; stroke: var(--gold); stroke-width: 2.5; fill: none; }
+.thumb-view__close:active { background: var(--gold); }
+.thumb-view__close:active svg { stroke: var(--navy); }
+@media (prefers-reduced-motion: reduce) { .thumb-view, .thumb-view__img { transition: none; } }

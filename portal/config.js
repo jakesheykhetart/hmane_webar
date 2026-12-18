@@ -28,7 +28,8 @@ window.HMANE_CONFIG = {
     resumingCamera: 'Welcome back — starting camera…',
     findingFloor: 'Finding your floor…',
     noExperiencesHere: 'Experiences are on the {floors}',   // {floors} = floors that have objects, e.g. "2nd Floor"
-    floorJoin: ' & '
+    floorJoin: ' & ',
+    thumbOpen: 'View'   // screen-reader label on each thumbnail button
   },
 
   // ---- Intro media ----
